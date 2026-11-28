@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: drifter-smart-transport
+    runtime: docker
+    plan: free
+    region: oregon
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SINGLE_DB
+        value: "true"
+      - key: DB_PORT
+        value: "3306"
