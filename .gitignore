@@ -1,0 +1,27 @@
+# Uploaded user files — ignore actual contents but track folders
+transport/uploads/*
+travel/uploads/*
+courier/uploads/*
+move/uploads/*
+!transport/uploads/.gitkeep
+!transport/uploads/.htaccess
+!travel/uploads/.gitkeep
+!travel/uploads/.htaccess
+!courier/uploads/.gitkeep
+!courier/uploads/.htaccess
+!move/uploads/.gitkeep
+!move/uploads/.htaccess
+
+# Environment and sensitive secrets
+.env
+*.log
+
+# OS & Temp files
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+
+# Editor
+.vscode/
+.idea/

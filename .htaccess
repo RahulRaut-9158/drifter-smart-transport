@@ -1,0 +1,21 @@
+DirectoryIndex index.php
+Options -Indexes
+
+# Block direct access to sensitive files
+<FilesMatch "(?i)(\.env|\.env\..*|\.sql|\.git.*|\.md)$">
+    Order Allow,Deny
+    Deny from all
+</FilesMatch>
+
+# Block .git access
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^\.git - [F,L]
+</IfModule>
+
+# Security headers
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set X-XSS-Protection "1; mode=block"
+</IfModule>
