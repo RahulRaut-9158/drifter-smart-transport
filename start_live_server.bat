@@ -13,5 +13,5 @@ timeout /t 2 /nobreak >nul
 
 echo 3. Starting Cloudflare Public HTTPS Tunnel...
 echo ---------------------------------------------------
-"C:\xampp\cloudflared.exe" tunnel --url http://127.0.0.1:8085
+"C:\xampp\cloudflared.exe" tunnel --protocol http2 --url http://127.0.0.1:8085
 pause
