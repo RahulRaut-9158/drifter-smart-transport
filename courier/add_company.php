@@ -1,6 +1,7 @@
 <?php
-session_start();
-if (!isset($_SESSION['loggedin'])) { header('Location: '.BASE.'/front/login.php?redirect='.urlencode(BASE.'/courier/add_company.php')); exit; }
+require_once '../includes/auth.php';
+requireRole(['company', 'admin']);
+$err = isset($_GET['error']) ? 'Please fill in all required fields with valid values.' : '';
 $navActive = '';
 include '../includes/navbar.php';
 ?>

@@ -1,4 +1,4 @@
-name: Deploy Drifter to Live Hosting
+name: CI Lint & Deploy Drifter
 
 on:
   push:
@@ -7,16 +7,33 @@ on:
   workflow_dispatch:
 
 jobs:
-  web-deploy:
-    name: Sync to Live Server
+  php-lint:
+    name: PHP Syntax Check
     runs-on: ubuntu-latest
     steps:
-      - name: 🚚 Checkout latest code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+
+      - name: Lint all PHP files
+        run: find . -name "*.php" -print0 | xargs -0 -n1 php -l
+
+  web-deploy:
+    name: Sync to Live Hosting (Manual / When FTP_PASSWORD configured)
+    needs: php-lint
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest code
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
 
-      - name: 📂 Deploy via FTPS to Server
+      - name: Deploy via FTPS to Server
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ftpupload.net
@@ -30,3 +47,6 @@ jobs:
             .vscode/**
             *.sql
             *.md
+            *.bat
+            Dockerfile
+            render.yaml

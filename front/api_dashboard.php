@@ -1,17 +1,22 @@
 <?php
-session_start();
-require_once dirname(__DIR__).'/includes/db.php';
+require_once dirname(__DIR__) . '/includes/auth.php';
 header('Content-Type: application/json');
-if (!isset($_SESSION['loggedin'])) { echo json_encode(['error'=>'unauthorized']); exit; }
+if (empty($_SESSION['loggedin'])) { echo json_encode(['error'=>'unauthorized']); exit; }
 
+require_once dirname(__DIR__) . '/includes/db.php';
 $conn = db();
 
 $username = $_SESSION['username'];
-$category = in_array($_GET['category']??'',['transport','travel']) ? $_GET['category'] : 'transport';
+$category = in_array($_GET['category']??'',['transport','travel'], true) ? $_GET['category'] : 'transport';
+
+$emailRow = $conn->prepare("SELECT email FROM signup WHERE username=? LIMIT 1");
+$emailRow->bind_param('s', $username);
+$emailRow->execute();
+$ownerEmail = $emailRow->get_result()->fetch_assoc()['email'] ?? '';
 
 // Fetch all vehicles for this user+category
-$vstmt = $conn->prepare("SELECT * FROM vehicles WHERE owner_name=? AND vehicle_category=? ORDER BY created_at DESC");
-$vstmt->bind_param("ss",$username,$category);
+$vstmt = $conn->prepare("SELECT * FROM vehicles WHERE (owner_name=? OR owner_name=?) AND vehicle_category=? ORDER BY created_at DESC");
+$vstmt->bind_param("sss", $username, $ownerEmail, $category);
 $vstmt->execute();
 $vehicles = $vstmt->get_result()->fetch_all(MYSQLI_ASSOC);
 

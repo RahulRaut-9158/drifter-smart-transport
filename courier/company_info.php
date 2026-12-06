@@ -1,7 +1,7 @@
 <?php
-session_start();
-if (!isset($_SESSION['loggedin'])) { header('Location: '.BASE.'/front/login.php'); exit; }
-require_once dirname(__DIR__).'/includes/db.php';
+require_once dirname(__DIR__) . '/includes/auth.php';
+requireRole(['company', 'admin']);
+require_once dirname(__DIR__) . '/includes/db.php';
 $pdo = courierPDO();
 $navActive = '';
 include '../includes/navbar.php';
@@ -11,10 +11,16 @@ $stmt = $pdo->prepare('SELECT * FROM companies WHERE owner_username=? ORDER BY c
 $stmt->execute([$username]);
 $companies = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Fetch pending requests count for this owner's companies only
-$reqStmt = $pdo->prepare('SELECT COUNT(*) FROM user_requests WHERE status=\'Pending\' AND company_id IN (SELECT id FROM companies WHERE owner_username=?)');
+$reqStmt = $pdo->prepare("SELECT COUNT(*) FROM user_requests WHERE status='Pending' AND company_id IN (SELECT id FROM companies WHERE owner_username=?)");
 $reqStmt->execute([$username]);
-$pendingCount = $reqStmt->fetchColumn();
+$pendingCount = (int)$reqStmt->fetchColumn();
+
+// Open unassigned requests matching company locations
+$openRequests = [];
+if (!empty($companies)) {
+    $allOpen = $pdo->query("SELECT * FROM user_requests WHERE company_id IS NULL AND status='Pending' ORDER BY created_at DESC LIMIT 20")->fetchAll(PDO::FETCH_ASSOC);
+    $openRequests = $allOpen;
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -40,8 +46,10 @@ $pendingCount = $reqStmt->fetchColumn();
 .wrap{max-width:1280px;margin:0 auto;padding:40px 24px 80px;}
 .dash-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:32px;flex-wrap:wrap;gap:16px;}
 .dash-header h2{font-size:1.3rem;font-weight:700;}
+.header-btns{display:flex;gap:10px;flex-wrap:wrap;}
 .add-btn{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;background:linear-gradient(135deg,#BC9F8B,#a08070);color:white;border-radius:10px;text-decoration:none;font-weight:600;font-size:0.9rem;transition:var(--trans);}
 .add-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(188,159,139,0.40);}
+.alt-btn{background:#0f2b5e;}
 .companies-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:24px;}
 .c-card{background:white;border-radius:16px;overflow:hidden;box-shadow:var(--shadow);}
 .c-logo{width:100%;height:160px;object-fit:cover;}
@@ -61,13 +69,20 @@ $pendingCount = $reqStmt->fetchColumn();
 .svc-row span{color:var(--muted);}
 .svc-row strong{color:var(--text);}
 .requests-section{border-top:1px solid #f1f5f9;padding-top:14px;margin-top:14px;}
-.req-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid #f8fafc;font-size:0.8rem;align-items:center;}
+.req-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #f8fafc;font-size:0.8rem;align-items:flex-start;}
 .req-row:last-child{border-bottom:none;}
-.status-pill{padding:3px 10px;border-radius:50px;font-size:0.72rem;font-weight:700;}
+.status-pill{padding:3px 10px;border-radius:50px;font-size:0.72rem;font-weight:700;display:inline-block;}
 .status-pill.pending{background:rgba(188,159,139,0.18);color:#7a5a40;}
 .status-pill.assigned{background:rgba(202,218,191,0.30);color:#3a6b3c;}
 .status-pill.delivered{background:rgba(181,207,183,0.40);color:#1e3a22;}
 .status-pill.cancelled{background:rgba(231,232,216,0.80);color:#7a7060;}
+.act-btns{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;}
+.act-btn{padding:4px 9px;border:none;border-radius:6px;font-size:0.70rem;font-weight:700;cursor:pointer;font-family:inherit;}
+.act-btn.ok{background:#dcfce7;color:#166534;}
+.act-btn.done{background:#dbeafe;color:#1e40af;}
+.act-btn.no{background:#fee2e2;color:#991b1b;}
+.open-box{margin-top:36px;background:white;border-radius:16px;padding:24px;box-shadow:var(--shadow);}
+.open-box h3{font-size:1.05rem;font-weight:700;margin-bottom:14px;}
 .empty-state{text-align:center;padding:80px 24px;background:white;border-radius:16px;box-shadow:var(--shadow);}
 .empty-state .icon{font-size:4rem;margin-bottom:16px;}
 .empty-state h3{font-size:1.4rem;font-weight:700;margin-bottom:8px;}
@@ -77,7 +92,7 @@ $pendingCount = $reqStmt->fetchColumn();
 <body>
 <div class="page-hero">
   <h1>📦 My Courier Companies</h1>
-  <p>Manage your registered courier companies and view requests</p>
+  <p>Manage your registered courier companies and handle customer requests</p>
 </div>
 <div class="wrap">
   <div class="dash-header">
@@ -86,7 +101,10 @@ $pendingCount = $reqStmt->fetchColumn();
         <span style="background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:50px;font-size:0.75rem;margin-left:8px;"><?= $pendingCount ?> pending requests</span>
       <?php endif; ?>
     </h2>
-    <a href="add_company.php" class="add-btn"><i class="fas fa-plus"></i> Add Company</a>
+    <div class="header-btns">
+      <a href="<?= BASE ?>/move/company_info.php" class="add-btn alt-btn"><i class="fas fa-warehouse"></i> Movers Dashboard</a>
+      <a href="add_company.php" class="add-btn"><i class="fas fa-plus"></i> Add Company</a>
+    </div>
   </div>
 
   <?php if (empty($companies)): ?>
@@ -104,7 +122,7 @@ $pendingCount = $reqStmt->fetchColumn();
         $services = $svcStmt->fetchAll(PDO::FETCH_ASSOC);
         $typeLabels = ['same_day'=>'Same Day','next_day'=>'Next Day','standard'=>'Standard','international'=>'International'];
 
-        $reqStmt2 = $pdo->prepare('SELECT * FROM user_requests WHERE company_id=? ORDER BY created_at DESC LIMIT 5');
+        $reqStmt2 = $pdo->prepare('SELECT * FROM user_requests WHERE company_id=? ORDER BY created_at DESC LIMIT 10');
         $reqStmt2->execute([$c['id']]);
         $requests = $reqStmt2->fetchAll(PDO::FETCH_ASSOC);
       ?>
@@ -123,7 +141,7 @@ $pendingCount = $reqStmt->fetchColumn();
           </div>
           <div class="c-desc"><?= htmlspecialchars($c['description']) ?></div>
           <div class="loc-tags">
-            <?php foreach (array_map('trim', explode(',', $c['service_locations'])) as $loc): ?>
+            <?php foreach (array_filter(array_map('trim', explode(',', $c['service_locations']))) as $loc): ?>
               <span class="loc-tag"><?= htmlspecialchars($loc) ?></span>
             <?php endforeach; ?>
           </div>
@@ -138,24 +156,77 @@ $pendingCount = $reqStmt->fetchColumn();
             <?php endforeach; ?>
           </div>
           <?php endif; ?>
-          <?php if (!empty($requests)): ?>
           <div class="requests-section">
-            <div class="svc-title"><i class="fas fa-inbox"></i> Recent Requests (<?= count($requests) ?>)</div>
-            <?php foreach ($requests as $r): ?>
-            <div class="req-row">
-              <div><strong><?= htmlspecialchars($r['sender_name']) ?></strong><br><span style="color:var(--muted)"><?= htmlspecialchars(substr($r['sender_address'],0,30)) ?>...</span></div>
-              <div><?= date('d M', strtotime($r['pickup_date'])) ?><br><span style="color:var(--muted)">→ <?= date('d M', strtotime($r['delivery_date'])) ?></span></div>
-              <span class="status-pill <?= strtolower($r['status']) ?>"><?= $r['status'] ?></span>
+            <div class="svc-title"><i class="fas fa-inbox"></i> Direct Requests (<?= count($requests) ?>)</div>
+            <?php if (empty($requests)): ?>
+              <p style="font-size:0.82rem;color:var(--muted);">No direct requests assigned to this company yet.</p>
+            <?php else: foreach ($requests as $r): ?>
+            <div class="req-row" id="creq-<?= (int)$r['id'] ?>">
+              <div>
+                <strong><?= htmlspecialchars($r['sender_name']) ?></strong> (<?= htmlspecialchars($r['sender_phone']) ?>)<br>
+                <span style="color:var(--muted)"><?= htmlspecialchars($r['sender_address']) ?> → <?= htmlspecialchars($r['receiver_address']) ?></span><br>
+                <span style="color:var(--muted)"><?= date('d M', strtotime($r['pickup_date'])) ?> → <?= date('d M', strtotime($r['delivery_date'])) ?></span>
+              </div>
+              <div style="text-align:right;">
+                <span class="status-pill <?= strtolower($r['status']) ?>" id="cstatus-<?= (int)$r['id'] ?>"><?= $r['status'] ?></span>
+                <?php if ($r['status'] === 'Pending'): ?>
+                <div class="act-btns">
+                  <button class="act-btn ok" onclick="updReq(<?= (int)$r['id'] ?>,'assign',<?= (int)$c['id'] ?>,this)">Accept</button>
+                  <button class="act-btn no" onclick="updReq(<?= (int)$r['id'] ?>,'cancel',<?= (int)$c['id'] ?>,this)">Cancel</button>
+                </div>
+                <?php elseif ($r['status'] === 'Assigned'): ?>
+                <div class="act-btns">
+                  <button class="act-btn done" onclick="updReq(<?= (int)$r['id'] ?>,'deliver',<?= (int)$c['id'] ?>,this)">Mark Delivered</button>
+                </div>
+                <?php endif; ?>
+              </div>
             </div>
-            <?php endforeach; ?>
+            <?php endforeach; endif; ?>
           </div>
-          <?php endif; ?>
         </div>
       </div>
       <?php endforeach; ?>
     </div>
+
+    <?php if (!empty($openRequests)): ?>
+    <div class="open-box">
+      <h3><i class="fas fa-bullhorn" style="color:#f97316;"></i> Open Customer Courier Requests</h3>
+      <?php foreach ($openRequests as $or): ?>
+      <div class="req-row" id="creq-<?= (int)$or['id'] ?>">
+        <div>
+          <strong><?= htmlspecialchars($or['sender_name']) ?></strong> (<?= htmlspecialchars($or['sender_phone']) ?>)<br>
+          <span style="color:var(--muted)"><?= htmlspecialchars($or['sender_address']) ?> → <?= htmlspecialchars($or['receiver_address']) ?> (Receiver: <?= htmlspecialchars($or['receiver_name']) ?>, <?= htmlspecialchars($or['receiver_phone']) ?>)</span><br>
+          <span style="color:var(--muted)">Pickup: <?= date('d M Y', strtotime($or['pickup_date'])) ?><?= $or['package_details'] ? ' · ' . htmlspecialchars($or['package_details']) : '' ?></span>
+        </div>
+        <div style="text-align:right;">
+          <span class="status-pill pending" id="cstatus-<?= (int)$or['id'] ?>">Open</span>
+          <div class="act-btns">
+            <button class="act-btn ok" onclick="updReq(<?= (int)$or['id'] ?>,'assign',<?= (int)$companies[0]['id'] ?>,this)">Accept for <?= htmlspecialchars($companies[0]['name']) ?></button>
+          </div>
+        </div>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
   <?php endif; ?>
 </div>
 <?php include '../includes/footer.php'; ?>
+<script>
+function updReq(id, action, cid, btn) {
+  btn.disabled = true;
+  fetch('update_request.php', {
+    method: 'POST',
+    body: new URLSearchParams({ request_id: id, action: action, company_id: cid })
+  }).then(r => r.json()).then(d => {
+    if (d.success) {
+      if (window.showToast) showToast('Request updated: ' + d.status, 'success');
+      setTimeout(() => location.reload(), 600);
+    } else {
+      if (window.showToast) showToast(d.msg || 'Update failed', 'error');
+      btn.disabled = false;
+    }
+  }).catch(() => { btn.disabled = false; });
+}
+</script>
 </body>
 </html>

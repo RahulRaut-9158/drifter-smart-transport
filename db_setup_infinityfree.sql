@@ -60,14 +60,15 @@ CREATE TABLE IF NOT EXISTS booking (
 
 -- SUPPORT MESSAGES
 CREATE TABLE IF NOT EXISTS support_messages (
-    id         INT AUTO_INCREMENT PRIMARY KEY,
-    name       VARCHAR(100) NOT NULL,
-    email      VARCHAR(100) NOT NULL,
-    phone      VARCHAR(20) DEFAULT NULL,
-    service    VARCHAR(50) DEFAULT NULL,
-    message    TEXT NOT NULL,
-    status     ENUM('unread','read','replied') DEFAULT 'unread',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    name        VARCHAR(100) NOT NULL,
+    email       VARCHAR(100) NOT NULL,
+    phone       VARCHAR(20) DEFAULT NULL,
+    service     VARCHAR(50) DEFAULT NULL,
+    message     TEXT NOT NULL,
+    status      ENUM('unread','read','replied') DEFAULT 'unread',
+    admin_reply TEXT DEFAULT NULL,
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_status (status)
 );
 
@@ -103,9 +104,10 @@ CREATE TABLE IF NOT EXISTS services (
 
 -- COURIER REQUESTS
 CREATE TABLE IF NOT EXISTS user_requests (
-    id               INT AUTO_INCREMENT PRIMARY KEY,
-    company_id       INT DEFAULT NULL,
-    sender_name      VARCHAR(100) NOT NULL,
+    id                INT AUTO_INCREMENT PRIMARY KEY,
+    company_id        INT DEFAULT NULL,
+    customer_username VARCHAR(100) DEFAULT NULL,
+    sender_name       VARCHAR(100) NOT NULL,
     sender_phone     VARCHAR(20)  NOT NULL,
     sender_address   TEXT NOT NULL,
     pickup_date      DATE NOT NULL,
@@ -153,9 +155,10 @@ CREATE TABLE IF NOT EXISTS movers_services (
 
 -- MOVERS REQUESTS
 CREATE TABLE IF NOT EXISTS movers_requests (
-    id               INT AUTO_INCREMENT PRIMARY KEY,
-    company_id       INT DEFAULT NULL,
-    customer_name    VARCHAR(100) DEFAULT NULL,
+    id                INT AUTO_INCREMENT PRIMARY KEY,
+    company_id        INT DEFAULT NULL,
+    customer_username VARCHAR(100) DEFAULT NULL,
+    customer_name     VARCHAR(100) DEFAULT NULL,
     current_address  TEXT NOT NULL,
     new_address      TEXT NOT NULL,
     moving_date      DATE NOT NULL,
@@ -189,7 +192,7 @@ CREATE TABLE IF NOT EXISTS admin_logs (
 -- Admin account: username = drifter_admin, password = Admin@Drifter2025!
 -- IMPORTANT: Change this password after first login!
 INSERT IGNORE INTO signup (username, email, password, role, is_active) VALUES
-('drifter_admin', 'admin@drifter.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin', 1);
+('drifter_admin', 'admin@drifter.com', '$2y$10$PynfOKq3TQEr33.8zbpUr.GZbV0llGoeJHaJ2VC64qUCixwwxcov6', 'admin', 1);
 
 -- Test accounts (password = "password" for all)
 INSERT IGNORE INTO signup (username, email, password, role) VALUES

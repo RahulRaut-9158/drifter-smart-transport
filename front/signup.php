@@ -1,33 +1,51 @@
 <?php
-session_start();
+require_once '../includes/auth.php';
 require_once '../includes/db.php';
+csrfToken();
 if (!empty($_SESSION['loggedin'])) {
-    $map = ['customer'=>BASE.'/front/dashboard_customer.php','owner'=>BASE.'/front/your_vehicle_info.php','company'=>BASE.'/courier/company_info.php','admin'=>BASE.'/admin/index.php'];
-    header('Location: '.($map[$_SESSION['role']??'']??BASE.'/front/index.php')); exit;
+    header('Location: ' . getDashboardUrl());
+    exit;
 }
 $err = '';
-if (isset($_POST['submit'])) {
-    $conn     = db();
-    $username = trim($_POST['user']??'');
-    $email    = trim($_POST['email']??'');
-    $password = $_POST['pass']??'';
-    $cpass    = $_POST['cpass']??'';
-    $role     = in_array($_POST['role']??'',['customer','owner','company'])?$_POST['role']:'customer';
-    $phone    = trim($_POST['phone']??'');
-    if (strlen($username)<3)                        $err='Username must be at least 3 characters.';
-    elseif (!filter_var($email,FILTER_VALIDATE_EMAIL)) $err='Invalid email format.';
-    elseif (strlen($password)<6)                    $err='Password must be at least 6 characters.';
-    elseif ($password!==$cpass)                     $err='Passwords do not match.';
-    else {
-        $s=$conn->prepare('SELECT id FROM signup WHERE username=? OR email=?');
-        $s->bind_param('ss',$username,$email); $s->execute(); $s->store_result();
-        if ($s->num_rows>0) $err='Username or email already exists.';
-        else {
-            $hash = password_hash($password, PASSWORD_DEFAULT);
-            $s2=$conn->prepare('INSERT INTO signup (username,email,password,role,phone) VALUES (?,?,?,?,?)');
-            $s2->bind_param('sssss',$username,$email,$hash,$role,$phone);
-            if ($s2->execute()) { header('Location: '.BASE.'/front/login.php?registered=1'); exit; }
-            else $err='Registration failed. Please try again.';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrf($_POST['csrf_token'] ?? null)) {
+        $err = 'Invalid request. Please refresh and try again.';
+    } else {
+        $conn     = db();
+        $username = trim($_POST['user'] ?? '');
+        $email    = trim($_POST['email'] ?? '');
+        $password = $_POST['pass'] ?? '';
+        $cpass    = $_POST['cpass'] ?? '';
+        $role     = in_array($_POST['role'] ?? '', ['customer', 'owner', 'company'], true) ? $_POST['role'] : 'customer';
+        $phone    = trim($_POST['phone'] ?? '');
+        if (strlen($username) < 3 || strip_tags($username) !== $username) {
+            $err = 'Username must be at least 3 valid characters.';
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $err = 'Invalid email format.';
+        } elseif ($phone !== '' && !preg_match('/^[0-9]{10}$/', $phone)) {
+            $err = 'Phone number must be 10 digits.';
+        } elseif (strlen($password) < 6) {
+            $err = 'Password must be at least 6 characters.';
+        } elseif ($password !== $cpass) {
+            $err = 'Passwords do not match.';
+        } else {
+            $s = $conn->prepare('SELECT id FROM signup WHERE username=? OR email=?');
+            $s->bind_param('ss', $username, $email);
+            $s->execute();
+            $s->store_result();
+            if ($s->num_rows > 0) {
+                $err = 'Username or email already exists.';
+            } else {
+                $hash = password_hash($password, PASSWORD_DEFAULT);
+                $s2 = $conn->prepare('INSERT INTO signup (username,email,password,role,phone) VALUES (?,?,?,?,?)');
+                $s2->bind_param('sssss', $username, $email, $hash, $role, $phone);
+                if ($s2->execute()) {
+                    header('Location: ' . BASE . '/front/login.php?registered=1');
+                    exit;
+                } else {
+                    $err = 'Registration failed. Please try again.';
+                }
+            }
         }
     }
 }
@@ -93,6 +111,7 @@ body{min-height:100vh;font-family:'Inter',sans-serif;background:#f8fafc;display:
   <div class="card">
     <div class="logo"><div class="logo-icon">D</div><h1>DRIFTER</h1><p>Create your free account</p></div>
     <form action="<?= BASE ?>/front/signup.php" method="POST" id="sf">
+      <?= csrfInput() ?>
       <?php if ($err): ?><div class="alert-error"><i class="fas fa-exclamation-circle"></i> <?= htmlspecialchars($err) ?></div><?php endif; ?>
       <div class="role-label">I am a...</div>
       <div class="role-grid">

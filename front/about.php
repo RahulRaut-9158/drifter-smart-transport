@@ -144,6 +144,11 @@ include '../includes/navbar.php';
         <p>Comfortable travel vehicles for daily commutes and long-distance trips.</p>
         <a href="<?= isset($_SESSION['loggedin']) ? BASE.'/travel/booking_step1.php' : BASE.'/front/login.php?redirect='.urlencode(BASE.'/travel/booking_step1.php') ?>">Book Now <i class="fas fa-arrow-right"></i></a>
       </div>
+      <div class="service-card" style="--card-color:#f97316;">
+        <div class="si">🚗</div><h3>Ride Sharing</h3>
+        <p>Find empty car seats or publish your own intercity trip to save fuel costs.</p>
+        <a href="<?= isset($_SESSION['loggedin']) ? BASE.'/rideshare/index.php' : BASE.'/front/login.php?redirect='.urlencode(BASE.'/rideshare/index.php') ?>">Explore <i class="fas fa-arrow-right"></i></a>
+      </div>
       <div class="service-card" style="--card-color:#ADB5BD;">
         <div class="si">📦</div><h3>Courier</h3>
         <p>Fast and secure package delivery with same-day and scheduled options.</p>

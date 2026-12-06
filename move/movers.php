@@ -1,8 +1,6 @@
 <?php
-session_start();
-if (!isset($_SESSION['loggedin'])) {
-    header('Location: '.BASE.'/login.php?redirect='.urlencode(BASE.'/move/movers.php')); exit;
-}
+require_once '../includes/auth.php';
+requireLogin();
 $navActive = '';
 include '../includes/navbar.php';
 ?>

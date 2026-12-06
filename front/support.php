@@ -1,7 +1,22 @@
 <?php
-session_start();
+require_once '../includes/auth.php';
+require_once '../includes/db.php';
 $navActive = 'support';
 include '../includes/navbar.php';
+
+$prefillName = $_SESSION['username'] ?? '';
+$prefillEmail = '';
+$prefillPhone = '';
+if (!empty($_SESSION['loggedin'])) {
+    $conn = db();
+    $uStmt = $conn->prepare("SELECT email, phone FROM signup WHERE username=? LIMIT 1");
+    $uStmt->bind_param('s', $prefillName);
+    $uStmt->execute();
+    if ($uRow = $uStmt->get_result()->fetch_assoc()) {
+        $prefillEmail = $uRow['email'] ?? '';
+        $prefillPhone = $uRow['phone'] ?? '';
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -127,16 +142,16 @@ textarea.form-control{min-height:120px;resize:vertical;}
           <div class="form-row">
             <div class="form-group">
               <label>Your Name *</label>
-              <input type="text" class="form-control" id="c_name" name="name" placeholder="Full name" required>
+              <input type="text" class="form-control" id="c_name" name="name" placeholder="Full name" value="<?= htmlspecialchars($prefillName) ?>" required>
             </div>
             <div class="form-group">
               <label>Phone Number</label>
-              <input type="tel" class="form-control" id="c_phone" name="phone" placeholder="+91 XXXXXXXXXX">
+              <input type="tel" class="form-control" id="c_phone" name="phone" placeholder="+91 XXXXXXXXXX" value="<?= htmlspecialchars($prefillPhone) ?>">
             </div>
           </div>
           <div class="form-group">
             <label>Email Address *</label>
-            <input type="email" class="form-control" id="c_email" name="email" placeholder="your@email.com" required>
+            <input type="email" class="form-control" id="c_email" name="email" placeholder="your@email.com" value="<?= htmlspecialchars($prefillEmail) ?>" required>
           </div>
           <div class="form-group">
             <label>Service</label>
@@ -144,6 +159,7 @@ textarea.form-control{min-height:120px;resize:vertical;}
               <option value="">Select a service</option>
               <option>Transport</option>
               <option>Travel</option>
+              <option>Ride Sharing</option>
               <option>Courier</option>
               <option>Packers &amp; Movers</option>
               <option>General Inquiry</option>

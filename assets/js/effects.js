@@ -4,6 +4,8 @@
  */
 (function () {
   'use strict';
+  if (window.__DRIFTER_EFFECTS_INIT__) return;
+  window.__DRIFTER_EFFECTS_INIT__ = true;
 
   /* ── PAGE TRANSITION ─────────────────────────────────────── */
   const overlay = document.createElement('div');
@@ -14,8 +16,14 @@
   `;
   document.body.appendChild(overlay);
 
-  // Fade in on load — do NOT hide body, just fade overlay out
-  window.addEventListener('load', () => { overlay.style.opacity = '0'; });
+  const resetOverlay = () => {
+    overlay.style.opacity = '0';
+    overlay.style.pointerEvents = 'none';
+  };
+
+  // Fade in on load & restore cleanly on browser back/forward (bfcache)
+  window.addEventListener('load', resetOverlay);
+  window.addEventListener('pageshow', resetOverlay);
 
   // Fade out on navigation (skip anchor-only links)
   document.addEventListener('click', function (e) {
@@ -23,14 +31,14 @@
     if (!a) return;
     const href = a.getAttribute('href');
     if (!href || href.startsWith('#') || href.startsWith('javascript') ||
-        href.startsWith('mailto') || href.startsWith('tel') ||
-        a.target === '_blank' || e.ctrlKey || e.metaKey) return;
+        href.startsWith('mailto') || href.startsWith('tel') || a.hasAttribute('download') ||
+        a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey) return;
     // Skip pure anchor links on same page
     if (href.includes('#') && href.split('#')[0] === window.location.pathname) return;
     e.preventDefault();
     overlay.style.opacity = '1';
     overlay.style.pointerEvents = 'all';
-    setTimeout(() => { window.location.href = href; }, 320);
+    setTimeout(() => { window.location.href = href; }, 220);
   });
 
   /* ── SCROLL PROGRESS BAR ─────────────────────────────────── */
@@ -45,8 +53,9 @@
   document.body.appendChild(bar);
 
   window.addEventListener('scroll', () => {
-    const scrolled = (window.scrollY / (document.documentElement.scrollHeight - window.innerHeight)) * 100;
-    bar.style.width = Math.min(scrolled, 100) + '%';
+    const docHeight = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const scrolled = (window.scrollY / docHeight) * 100;
+    bar.style.width = Math.min(Math.max(scrolled, 0), 100) + '%';
   }, { passive: true });
 
   /* ── RIPPLE EFFECT ON BUTTONS ────────────────────────────── */

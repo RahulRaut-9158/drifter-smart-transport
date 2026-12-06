@@ -2,15 +2,16 @@ DirectoryIndex index.php
 Options -Indexes
 
 # Block direct access to sensitive files
-<FilesMatch "(?i)(\.env|\.env\..*|\.sql|\.git.*|\.md)$">
+<FilesMatch "(?i)(\.env|\.env\..*|\.sql|\.git.*|\.md|\.bat|\.yaml|\.yml|\.installed|Dockerfile|config\.php|router\.php)$">
     Order Allow,Deny
     Deny from all
 </FilesMatch>
 
-# Block .git access
+# Block .git and .github access
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^\.git - [F,L]
+    RewriteRule ^\.(git|github|vscode) - [F,L]
+    RewriteRule ^includes/ - [F,L]
 </IfModule>
 
 # Security headers
@@ -18,4 +19,5 @@ Options -Indexes
     Header set X-Content-Type-Options "nosniff"
     Header set X-Frame-Options "SAMEORIGIN"
     Header set X-XSS-Protection "1; mode=block"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>

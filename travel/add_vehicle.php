@@ -1,16 +1,14 @@
 <?php
-session_start();
-if (!isset($_SESSION['loggedin'])) {
-    header('Location: '.BASE.'/front/login.php?redirect='.urlencode(BASE.'/travel/add_vehicle.php'));
-    exit;
-}
+require_once '../includes/auth.php';
+requireRole(['owner', 'admin']);
+require_once '../includes/db.php';
+
+$err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    require_once '../includes/db.php';
     $conn = db();
-    if (!is_dir("uploads")) mkdir("uploads", 0777, true);
+    if (!is_dir(__DIR__ . '/uploads')) @mkdir(__DIR__ . '/uploads', 0755, true);
 
     $allowed_ext = ['jpg','jpeg','png','gif','webp'];
-    $err = '';
 
     $name     = $_SESSION['username']; // always use session username — never trust form input
     $mobile   = trim($_POST['mobile'] ?? '');
@@ -19,8 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $capacity = floatval($_POST['capacity'] ?? 0);
     $rate     = floatval($_POST['rate_per_km'] ?? 0);
 
-    if (!$mobile || !$email || !$address || !$capacity || !$rate) {
-        $err = 'All fields are required.';
+    if (!$mobile || !$email || !$address || $capacity <= 0 || $rate <= 0) {
+        $err = 'All fields are required with valid positive values.';
     } elseif (!preg_match('/^[0-9]{10}$/', $mobile)) {
         $err = 'Enter a valid 10-digit mobile number.';
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -29,11 +27,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $err = 'License image is required.';
     } elseif (!isset($_FILES['vehicle_image']) || $_FILES['vehicle_image']['error'] !== UPLOAD_ERR_OK) {
         $err = 'Vehicle image is required.';
+    } elseif ($_FILES['license_image']['size'] > 5 * 1024 * 1024 || $_FILES['vehicle_image']['size'] > 5 * 1024 * 1024) {
+        $err = 'Each image must be smaller than 5 MB.';
     } else {
         $licExt = strtolower(pathinfo($_FILES['license_image']['name'], PATHINFO_EXTENSION));
         $vehExt = strtolower(pathinfo($_FILES['vehicle_image']['name'], PATHINFO_EXTENSION));
-        if (!in_array($licExt, $allowed_ext) || !in_array($vehExt, $allowed_ext)) {
+        if (!in_array($licExt, $allowed_ext, true) || !in_array($vehExt, $allowed_ext, true)) {
             $err = 'Only image files (jpg, jpeg, png, gif, webp) are allowed.';
+        } elseif (!@getimagesize($_FILES['license_image']['tmp_name']) || !@getimagesize($_FILES['vehicle_image']['tmp_name'])) {
+            $err = 'Uploaded files must be valid images.';
         }
     }
 
@@ -61,7 +63,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $err = 'File upload failed. Please try again.';
         }
     }
-    $conn->close();
 }
 $navActive = '';
 include '../includes/navbar.php';
@@ -139,7 +140,7 @@ input[type="file"]{display:none;}
       <div class="form-row">
         <div class="form-group">
           <label>Owner Name *</label>
-          <input type="text" name="owner_name" value="<?php echo htmlspecialchars($_SESSION['username']); ?>" required>
+          <input type="text" name="owner_name" value="<?php echo htmlspecialchars($_SESSION['username']); ?>" readonly style="background:#f1f5f9;cursor:not-allowed;" required>
         </div>
         <div class="form-group">
           <label>Mobile Number *</label>

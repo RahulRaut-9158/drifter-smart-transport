@@ -8,5 +8,6 @@ if(!$b || $b['status']!=='Booked' || strtotime($b['ride_date'].' '.$b['departure
 $u=$conn->prepare("UPDATE shared_ride_bookings SET status='Cancelled' WHERE id=?"); $u->bind_param('i',$bid); $u->execute();
 $r=$conn->prepare("UPDATE shared_rides SET available_seats=LEAST(total_seats,available_seats+?), status=CASE WHEN status='Full' THEN 'Available' ELSE status END WHERE id=? AND status IN ('Available','Full')"); $r->bind_param('ii',$b['seats_booked'],$b['ride_id']); $r->execute();
 $conn->commit();
-}catch(Throwable $e){$conn->rollback();}
-header('Location: '.BASE.'/rideshare/index.php');
+header('Location: '.BASE.'/rideshare/index.php?cancelled=1');
+exit;
+}catch(Throwable $e){$conn->rollback(); header('Location: '.BASE.'/rideshare/index.php?error=cannot_cancel'); exit;}

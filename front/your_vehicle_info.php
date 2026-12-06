@@ -1,15 +1,19 @@
 <?php
-session_start();
+require_once '../includes/auth.php';
+requireRole(['owner', 'admin']);
 require_once '../includes/db.php';
-if (empty($_SESSION['loggedin']) || $_SESSION['role'] !== 'owner') {
-    header('Location: '.BASE.'/front/login.php'); exit;
-}
 $conn = db();
 $username = $_SESSION['username'];
 
-// Vehicles
-$stmt = $conn->prepare("SELECT * FROM vehicles WHERE owner_name=? AND vehicle_category='transport' ORDER BY created_at DESC");
-$stmt->bind_param("s",$username); $stmt->execute();
+$emailRow = $conn->prepare("SELECT email FROM signup WHERE username=? LIMIT 1");
+$emailRow->bind_param('s', $username);
+$emailRow->execute();
+$ownerEmail = $emailRow->get_result()->fetch_assoc()['email'] ?? '';
+
+// Vehicles (match username or legacy email owner_name)
+$stmt = $conn->prepare("SELECT * FROM vehicles WHERE (owner_name=? OR owner_name=?) AND vehicle_category='transport' ORDER BY created_at DESC");
+$stmt->bind_param("ss", $username, $ownerEmail);
+$stmt->execute();
 $vehicles = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $vids = array_column($vehicles,'id');
 
@@ -245,7 +249,7 @@ tr:hover td { background:#fafbff; }
               <?php else: foreach ($bookings as $b): ?>
               <div class="booking-row" id="brow-<?= $b['id'] ?>">
                 <div>
-                  <div class="bk-user"><?= htmlspecialchars($b['user_name']) ?></div>
+                  <div class="bk-user"><?= htmlspecialchars($b['user_name']) ?> <span style="font-weight:400;color:#64748b;">(<?= htmlspecialchars($b['user_mobile']) ?>)</span></div>
                   <div class="bk-route"><?= htmlspecialchars($b['pickup_location']) ?> → <?= htmlspecialchars($b['drop_location']) ?></div>
                 </div>
                 <div class="bk-info">

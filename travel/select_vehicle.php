@@ -1,10 +1,10 @@
 <?php
-session_start();
+require_once '../includes/auth.php';
+requireLogin();
 require_once '../includes/db.php';
-if (!isset($_SESSION['loggedin'])) { header('Location: '.BASE.'/login.php'); exit; }
 
 $conn = db();
-$user_name       = trim($_POST['user_name'] ?? '');
+$user_name       = $_SESSION['username'];
 $user_mobile     = trim($_POST['user_mobile'] ?? '');
 $pickup_location = trim($_POST['pickup_location'] ?? '');
 $drop_location   = trim($_POST['drop_location'] ?? '');
@@ -12,14 +12,24 @@ $distance_km     = floatval($_POST['distance_km'] ?? 0);
 $date            = $_POST['date'] ?? date('Y-m-d');
 $time            = $_POST['time'] ?? date('H:i');
 
-if (!$user_name || !$user_mobile || !$pickup_location || !$drop_location || !$distance_km) {
+if (!$user_mobile || !$pickup_location || !$drop_location || $distance_km <= 0) {
     header("Location: booking_step1.php"); exit;
 }
 
-$stmt = $conn->prepare("SELECT * FROM vehicles WHERE is_available=1 AND vehicle_category='travel' AND address LIKE CONCAT('%',?,'%') ORDER BY rate_per_km ASC");
-$stmt->bind_param("s", $pickup_location);
+$city = trim(explode(',', $pickup_location)[0]);
+$stmt = $conn->prepare("SELECT * FROM vehicles WHERE is_available=1 AND vehicle_category='travel' AND (address LIKE CONCAT('%',?,'%') OR address LIKE CONCAT('%',?,'%')) ORDER BY rate_per_km ASC");
+$stmt->bind_param("ss", $pickup_location, $city);
 $stmt->execute();
 $vehicles = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$showingFallback = false;
+if (empty($vehicles)) {
+    $fallback = $conn->query("SELECT * FROM vehicles WHERE is_available=1 AND vehicle_category='travel' ORDER BY rate_per_km ASC");
+    if ($fallback) {
+        $vehicles = $fallback->fetch_all(MYSQLI_ASSOC);
+        $showingFallback = !empty($vehicles);
+    }
+}
 
 $navActive = '';
 include '../includes/navbar.php';
@@ -85,7 +95,13 @@ include '../includes/navbar.php';
     </div>
   <?php else: ?>
     <div class="results-meta">
-      <p>Found <strong><?= count($vehicles) ?> vehicle<?= count($vehicles)>1?'s':'' ?></strong> available in <?= htmlspecialchars($pickup_location) ?></p>
+      <div>
+        <?php if ($showingFallback): ?>
+          <p style="color:#c2410c;font-weight:600;margin-bottom:4px;"><i class="fas fa-info-circle"></i> No exact match in <?= htmlspecialchars($city) ?> — showing all <?= count($vehicles) ?> available travel vehicle<?= count($vehicles)>1?'s':'' ?>.</p>
+        <?php else: ?>
+          <p>Found <strong><?= count($vehicles) ?> vehicle<?= count($vehicles)>1?'s':'' ?></strong> available near <?= htmlspecialchars($city) ?></p>
+        <?php endif; ?>
+      </div>
     </div>
     <div class="vehicles-grid">
       <?php foreach ($vehicles as $v):

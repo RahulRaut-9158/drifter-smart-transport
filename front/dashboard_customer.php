@@ -1,11 +1,7 @@
 <?php
-session_start();
-require_once '../includes/db.php';
 require_once '../includes/auth.php';
-requireLogin();
-if (($_SESSION['role'] ?? '') !== 'customer') {
-    header('Location: ' . BASE . '/index.php'); exit;
-}
+requireRole('customer');
+require_once '../includes/db.php';
 $navActive = 'dashboard';
 include '../includes/navbar.php';
 $user = htmlspecialchars($_SESSION['username']);
@@ -266,6 +262,10 @@ $user = htmlspecialchars($_SESSION['username']);
       <div class="qi"><i class="fas fa-bus"></i></div>
       <h4>Book Travel</h4><p>Comfortable rides</p>
     </a>
+    <a href="<?= BASE ?>/rideshare/index.php" class="quick-card">
+      <div class="qi"><i class="fas fa-car-side"></i></div>
+      <h4>Ride Sharing</h4><p>Share or offer seats</p>
+    </a>
     <a href="<?= BASE ?>/courier/courier.php" class="quick-card">
       <div class="qi"><i class="fas fa-box"></i></div>
       <h4>Send Courier</h4><p>Fast delivery</p>
@@ -288,6 +288,12 @@ $user = htmlspecialchars($_SESSION['username']);
       <button class="tab-btn" onclick="switchTab('past',this)">
         <i class="fas fa-history"></i> Past <span class="badge" id="tb-past">0</span>
       </button>
+      <button class="tab-btn" onclick="switchTab('rideshare',this)">
+        <i class="fas fa-car-side"></i> Ride Sharing <span class="badge" id="tb-rs">0</span>
+      </button>
+      <button class="tab-btn" onclick="switchTab('logistics',this)">
+        <i class="fas fa-box"></i> Courier &amp; Movers <span class="badge" id="tb-log">0</span>
+      </button>
     </div>
     <div class="sync-bar" id="syncBar">
       <span class="sync-dot" id="syncDot"></span>
@@ -295,14 +301,19 @@ $user = htmlspecialchars($_SESSION['username']);
     </div>
   </div>
 
-  <div id="tab-all"    class="tab-panel active"><div id="list-all"></div></div>
-  <div id="tab-active" class="tab-panel"><div id="list-active"></div></div>
-  <div id="tab-past"   class="tab-panel"><div id="list-past"></div></div>
+  <div id="tab-all"       class="tab-panel active"><div id="list-all"></div></div>
+  <div id="tab-active"    class="tab-panel"><div id="list-active"></div></div>
+  <div id="tab-past"      class="tab-panel"><div id="list-past"></div></div>
+  <div id="tab-rideshare" class="tab-panel"><div id="list-rideshare"></div></div>
+  <div id="tab-logistics" class="tab-panel"><div id="list-logistics"></div></div>
 </div>
 
 <?php include '../includes/footer.php'; ?>
-<script src="<?= BASE ?>/assets/js/effects.js"></script>
 <script>
+function escHtml(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
 function switchTab(n, btn) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
@@ -311,8 +322,8 @@ function switchTab(n, btn) {
 }
 
 function pill(s) {
-  const m = { 'Pending': 'pending', 'Confirmed': 'confirmed', 'Cancelled': 'cancelled' };
-  return `<span class="status-pill ${m[s] || ''}">${s}</span>`;
+  const m = { 'Pending': 'pending', 'Confirmed': 'confirmed', 'Cancelled': 'cancelled', 'Booked': 'confirmed', 'Assigned': 'confirmed', 'Delivered': 'confirmed', 'Completed': 'confirmed' };
+  return `<span class="status-pill ${m[s] || 'pending'}">${escHtml(s)}</span>`;
 }
 
 function fmtDate(d) {
@@ -324,23 +335,23 @@ function renderBk(b, i) {
   const icon = b.vehicle_category === 'travel' ? 'fas fa-bus' : 'fas fa-truck-moving';
   const delay = (i * 0.06).toFixed(2);
   const cb = b.status === 'Pending'
-    ? `<button class="cancel-btn" onclick="cancelBk(${b.id},this)"><i class="fas fa-times"></i> Cancel</button>`
+    ? `<button class="cancel-btn" onclick="cancelBk(${parseInt(b.id,10)},this)"><i class="fas fa-times"></i> Cancel</button>`
     : '';
-  return `<div class="bk-card ${b.status.toLowerCase()}" style="animation-delay:${delay}s" id="bk-${b.id}">
+  return `<div class="bk-card ${escHtml(String(b.status).toLowerCase())}" style="animation-delay:${delay}s" id="bk-${parseInt(b.id,10)}">
     <div class="bk-icon"><i class="${icon}" style="color:#f97316;"></i></div>
     <div>
-      <div class="bk-route">${b.pickup_location} <span>→</span> ${b.drop_location}</div>
+      <div class="bk-route">${escHtml(b.pickup_location)} <span>→</span> ${escHtml(b.drop_location)}</div>
       <div class="bk-meta">
         <span class="bk-meta-item"><i class="fas fa-calendar"></i> ${fmtDate(b.date)}</span>
-        <span class="bk-meta-item"><i class="fas fa-clock"></i> ${b.time ? b.time.slice(0,5) : '—'}</span>
-        <span class="bk-meta-item"><i class="fas fa-road"></i> ${b.distance_km} km</span>
-        <span class="bk-meta-item"><i class="fas fa-user"></i> ${b.driver_name || '—'}</span>
-        <span class="bk-meta-item"><i class="fas fa-phone"></i> ${b.driver_mobile || '—'}</span>
+        <span class="bk-meta-item"><i class="fas fa-clock"></i> ${b.time ? escHtml(b.time.slice(0,5)) : '—'}</span>
+        <span class="bk-meta-item"><i class="fas fa-road"></i> ${escHtml(b.distance_km)} km</span>
+        <span class="bk-meta-item"><i class="fas fa-user"></i> ${escHtml(b.driver_name || '—')}</span>
+        <span class="bk-meta-item"><i class="fas fa-phone"></i> ${escHtml(b.driver_mobile || '—')}</span>
       </div>
     </div>
     <div class="bk-cost">
       <div class="amount">₹${parseFloat(b.total_cost).toLocaleString('en-IN', {minimumFractionDigits:0})}</div>
-      <div class="km">${b.distance_km}km × ₹${b.rate_per_km}/km</div>
+      <div class="km">${escHtml(b.distance_km)}km × ₹${escHtml(b.rate_per_km)}/km</div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
       ${pill(b.status)}${cb}
@@ -348,8 +359,90 @@ function renderBk(b, i) {
   </div>`;
 }
 
+function renderRideshare(items) {
+  const el = document.getElementById('list-rideshare');
+  if (!items || !items.length) {
+    el.innerHTML = emptyBox('No shared-ride bookings yet.', '<?= BASE ?>/rideshare/index.php', 'Find or Offer a Ride');
+    return;
+  }
+  el.innerHTML = `<div class="bookings-list">${items.map((r, i) => `
+    <div class="bk-card ${r.status==='Booked'||r.status==='Completed'?'confirmed':'cancelled'}" style="animation-delay:${(i*0.05).toFixed(2)}s">
+      <div class="bk-icon"><i class="fas fa-car-side" style="color:#2563eb;"></i></div>
+      <div>
+        <div class="bk-route">${escHtml(r.source)} <span>→</span> ${escHtml(r.destination)}</div>
+        <div class="bk-meta">
+          <span class="bk-meta-item"><i class="fas fa-calendar"></i> ${fmtDate(r.ride_date)}</span>
+          <span class="bk-meta-item"><i class="fas fa-clock"></i> ${r.departure_time ? escHtml(r.departure_time.slice(0,5)) : '—'}</span>
+          <span class="bk-meta-item"><i class="fas fa-chair"></i> ${parseInt(r.seats_booked,10)} seat(s)</span>
+          <span class="bk-meta-item"><i class="fas fa-car"></i> ${escHtml(r.vehicle_name)}</span>
+          <span class="bk-meta-item"><i class="fas fa-user"></i> ${escHtml(r.driver_username)}</span>
+          ${r.driver_phone ? `<span class="bk-meta-item"><i class="fas fa-phone"></i> ${escHtml(r.driver_phone)}</span>` : ''}
+        </div>
+      </div>
+      <div class="bk-cost">
+        <div class="amount">₹${parseFloat(r.amount).toLocaleString('en-IN', {minimumFractionDigits:0})}</div>
+        <div class="km">Ride: ${escHtml(r.ride_status)}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+        ${pill(r.status)}
+        <a href="<?= BASE ?>/rideshare/index.php" style="font-size:0.74rem;color:#2563eb;font-weight:700;">Manage</a>
+      </div>
+    </div>
+  `).join('')}</div>`;
+}
+
+function renderLogistics(courier, movers) {
+  const el = document.getElementById('list-logistics');
+  const cards = [];
+  (courier || []).forEach((c, i) => {
+    cards.push(`
+      <div class="bk-card ${c.status==='Cancelled'?'cancelled':(c.status==='Pending'?'pending':'confirmed')}" style="animation-delay:${(i*0.05).toFixed(2)}s">
+        <div class="bk-icon"><i class="fas fa-box" style="color:#7c3aed;"></i></div>
+        <div>
+          <div class="bk-route">Courier: ${escHtml(c.sender_address)} <span>→</span> ${escHtml(c.receiver_address)}</div>
+          <div class="bk-meta">
+            <span class="bk-meta-item"><i class="fas fa-calendar"></i> Pickup: ${fmtDate(c.pickup_date)}</span>
+            <span class="bk-meta-item"><i class="fas fa-user"></i> Receiver: ${escHtml(c.receiver_name)}</span>
+            ${c.company_name ? `<span class="bk-meta-item"><i class="fas fa-building"></i> ${escHtml(c.company_name)}${c.company_phone?' ('+escHtml(c.company_phone)+')':''}</span>` : '<span class="bk-meta-item"><i class="fas fa-info-circle"></i> Awaiting company assignment</span>'}
+          </div>
+        </div>
+        <div class="bk-cost"><div class="km">Courier #${parseInt(c.id,10)}</div></div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+          ${pill(c.status)}
+          ${!c.company_id ? `<a href="<?= BASE ?>/courier/providers.php?pickup=${encodeURIComponent(c.sender_address)}&req_id=${parseInt(c.id,10)}" style="font-size:0.74rem;color:#f97316;font-weight:700;">Choose Company</a>` : ''}
+        </div>
+      </div>
+    `);
+  });
+  (movers || []).forEach((m, i) => {
+    cards.push(`
+      <div class="bk-card ${m.status==='Cancelled'?'cancelled':(m.status==='Pending'?'pending':'confirmed')}" style="animation-delay:${(i*0.05).toFixed(2)}s">
+        <div class="bk-icon"><i class="fas fa-people-carry" style="color:#059669;"></i></div>
+        <div>
+          <div class="bk-route">Movers: ${escHtml(m.current_address)} <span>→</span> ${escHtml(m.new_address)}</div>
+          <div class="bk-meta">
+            <span class="bk-meta-item"><i class="fas fa-calendar"></i> Date: ${fmtDate(m.moving_date)}</span>
+            <span class="bk-meta-item"><i class="fas fa-home"></i> ${escHtml(String(m.property_type).toUpperCase())}</span>
+            ${m.company_name ? `<span class="bk-meta-item"><i class="fas fa-building"></i> ${escHtml(m.company_name)}${m.company_phone?' ('+escHtml(m.company_phone)+')':''}</span>` : '<span class="bk-meta-item"><i class="fas fa-info-circle"></i> Awaiting company assignment</span>'}
+          </div>
+        </div>
+        <div class="bk-cost"><div class="km">Movers #${parseInt(m.id,10)}</div></div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+          ${pill(m.status)}
+          ${!m.company_id ? `<a href="<?= BASE ?>/move/providers.php?current=${encodeURIComponent(m.current_address)}&new=${encodeURIComponent(m.new_address)}&type=${encodeURIComponent(m.property_type)}&work=${encodeURIComponent(m.work_type)}&req_id=${parseInt(m.id,10)}" style="font-size:0.74rem;color:#f97316;font-weight:700;">Choose Company</a>` : ''}
+        </div>
+      </div>
+    `);
+  });
+  if (!cards.length) {
+    el.innerHTML = emptyBox('No courier or relocation requests yet.', '<?= BASE ?>/courier/courier.php', 'Send a Courier');
+    return;
+  }
+  el.innerHTML = `<div class="bookings-list">${cards.join('')}</div>`;
+}
+
 function emptyBox(msg, link, lt) {
-  return `<div class="empty-box"><div class="ei">🔍</div><h3>No bookings here</h3><p>${msg}</p><a href="${link}"><i class="fas fa-plus"></i> ${lt}</a></div>`;
+  return `<div class="empty-box"><div class="ei">🔍</div><h3>No bookings here</h3><p>${escHtml(msg)}</p><a href="${link}"><i class="fas fa-plus"></i> ${escHtml(lt)}</a></div>`;
 }
 
 function renderList(id, items, em, el, elt) {
@@ -383,7 +476,6 @@ function fetchData() {
     .then(d => {
       if (d.error) { setError(); return; }
 
-      // Animate counters
       const total = parseInt(document.getElementById('s-total').textContent) || 0;
       if (total !== d.count) {
         if (window.animateCounter) {
@@ -401,10 +493,14 @@ function fetchData() {
       document.getElementById('tb-all').textContent = d.count;
       document.getElementById('tb-active').textContent = d.active.length;
       document.getElementById('tb-past').textContent = d.past.length;
+      document.getElementById('tb-rs').textContent = (d.rideshare || []).length;
+      document.getElementById('tb-log').textContent = (d.courier || []).length + (d.movers || []).length;
 
       renderList('list-all', d.all, 'No bookings yet.', '<?= BASE ?>/index.php', 'Book a Service');
       renderList('list-active', d.active, 'No active bookings.', '<?= BASE ?>/transport/booking_step1.php', 'Book Transport');
       renderList('list-past', d.past, 'No past rides yet.', '<?= BASE ?>/travel/booking_step1.php', 'Book Travel');
+      renderRideshare(d.rideshare || []);
+      renderLogistics(d.courier || [], d.movers || []);
 
       if (prevCount !== -1 && d.count > prevCount) {
         if (window.showToast) showToast('🎉 New booking update!', 'success');
@@ -414,6 +510,12 @@ function fetchData() {
     })
     .catch(() => setError());
 }
+
+<?php if (isset($_GET['booking_success'])): ?>
+window.addEventListener('DOMContentLoaded', () => {
+  if (window.showToast) showToast('🎉 Booking placed! Waiting for driver confirmation.', 'success', 5000);
+});
+<?php endif; ?>
 
 fetchData();
 setInterval(fetchData, 8000);

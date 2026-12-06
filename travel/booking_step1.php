@@ -1,10 +1,18 @@
 <?php
-session_start();
-if (empty($_SESSION['loggedin'])) {
-    header('Location: '.BASE.'/login.php?redirect='.urlencode(BASE.'/travel/booking_step1.php')); exit;
-}
+require_once '../includes/auth.php';
+requireLogin();
+require_once '../includes/db.php';
 $navActive = '';
 include '../includes/navbar.php';
+
+$prefillMobile = '';
+$conn = db();
+$uStmt = $conn->prepare("SELECT phone FROM signup WHERE username=? LIMIT 1");
+$uStmt->bind_param('s', $_SESSION['username']);
+$uStmt->execute();
+if ($uRow = $uStmt->get_result()->fetch_assoc()) {
+    $prefillMobile = $uRow['phone'] ?? '';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -65,11 +73,11 @@ include '../includes/navbar.php';
       <div class="form-grid">
         <div class="form-group">
           <label>Your Name</label>
-          <input type="text" name="user_name" value="<?= htmlspecialchars($_SESSION['username']) ?>" required>
+          <input type="text" name="user_name" value="<?= htmlspecialchars($_SESSION['username']) ?>" readonly style="background:#f1f5f9;cursor:not-allowed;" required>
         </div>
         <div class="form-group">
           <label>Mobile Number</label>
-          <input type="text" name="user_mobile" id="mob" placeholder="10-digit number" required>
+          <input type="text" name="user_mobile" id="mob" placeholder="10-digit number" value="<?= htmlspecialchars($prefillMobile) ?>" required>
           <span class="err-msg">Enter a valid 10-digit number</span>
         </div>
         <div class="form-group full">

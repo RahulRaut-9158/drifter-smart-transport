@@ -1,7 +1,6 @@
 <?php
-session_start();
-require_once dirname(__DIR__).'/includes/db.php';
-if (!isset($_SESSION['loggedin'])) { header('Location: '.BASE.'/front/login.php'); exit; }
+require_once dirname(__DIR__) . '/includes/auth.php';
+requireLogin();
 $navActive = '';
 include '../includes/navbar.php';
 ?>

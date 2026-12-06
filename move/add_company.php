@@ -1,6 +1,7 @@
 <?php
-session_start();
-if (!isset($_SESSION['loggedin'])) { header('Location: '.BASE.'/front/login.php?redirect='.urlencode(BASE.'/move/add_company.php')); exit; }
+require_once '../includes/auth.php';
+requireRole(['company', 'admin']);
+$err = isset($_GET['error']) ? 'Please fill in all required fields with valid values.' : '';
 $navActive = '';
 include '../includes/navbar.php';
 ?>
@@ -58,6 +59,11 @@ input[type=file]{display:none;}
   <p>List your company and start receiving relocation requests</p>
 </div>
 <div class="wrap">
+  <?php if (!empty($err)): ?>
+  <div style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;padding:12px 16px;border-radius:10px;margin-bottom:20px;font-size:0.88rem;display:flex;align-items:center;gap:8px;">
+    <i class="fas fa-exclamation-circle"></i> <?= htmlspecialchars($err) ?>
+  </div>
+  <?php endif; ?>
   <div class="card">
     <h2><i class="fas fa-warehouse" style="color:#f59e0b"></i> Company Registration</h2>
     <form action="process_company.php" method="POST" enctype="multipart/form-data" id="regForm">

@@ -1,35 +1,52 @@
 <?php
-session_start();
+require_once '../includes/auth.php';
 require_once '../includes/db.php';
-if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-if (!empty($_SESSION['loggedin'])) { header('Location: '.BASE.'/front/index.php'); exit; }
+csrfToken();
+
+$destRaw = $_GET['redirect'] ?? '';
+$safeDest = '';
+if ($destRaw && strpos($destRaw, '/') === 0 && strpos($destRaw, '//') === false && strpos($destRaw, '\\') === false) {
+    $safeDest = $destRaw;
+}
+
+if (!empty($_SESSION['loggedin'])) {
+    header('Location: ' . ($safeDest ?: getDashboardUrl()));
+    exit;
+}
 
 $error = '';
-if ($_SERVER['REQUEST_METHOD']==='POST') {
-    if (!isset($_POST['csrf_token']) || !is_string($_POST['csrf_token']) || !isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrf($_POST['csrf_token'] ?? null)) {
         $error = 'Invalid request. Please try again.';
     } else {
-        $input = trim($_POST['user']??'');
-        $pass  = $_POST['pass']??'';
-        if (!$input||!$pass) { $error='Please fill in all fields.'; }
-        else {
+        $input = trim($_POST['user'] ?? '');
+        $pass  = $_POST['pass'] ?? '';
+        if (!$input || !$pass) {
+            $error = 'Please fill in all fields.';
+        } else {
             $conn = db();
-            $stmt = $conn->prepare("SELECT * FROM signup WHERE username=? OR email=?");
-            $stmt->bind_param("ss",$input,$input); $stmt->execute();
+            $stmt = $conn->prepare("SELECT * FROM signup WHERE username=? OR email=? LIMIT 1");
+            $stmt->bind_param("ss", $input, $input);
+            $stmt->execute();
             $row  = $stmt->get_result()->fetch_assoc();
-            if ($row && password_verify($pass,$row['password'])) {
-                session_regenerate_id(true);
-                $_SESSION['username'] = $row['username'];
-                $_SESSION['loggedin'] = true;
-                $_SESSION['role']     = $row['role']??'customer';
-                $dest = $_GET['redirect'] ?? '';
-                // Security: only allow internal redirects
-                if ($dest && (strpos($dest, '/') === 0 || strpos($dest, BASE) === 0) && strpos($dest, '//') === false) {
-                    header('Location: ' . $dest); exit;
+            if ($row && password_verify($pass, $row['password'])) {
+                if (isset($row['is_active']) && (int)$row['is_active'] === 0) {
+                    $error = 'Your account has been deactivated. Please contact support.';
+                } else {
+                    session_regenerate_id(true);
+                    $_SESSION['username'] = $row['username'];
+                    $_SESSION['loggedin'] = true;
+                    $_SESSION['role']     = $row['role'] ?? 'customer';
+                    if ($safeDest) {
+                        header('Location: ' . $safeDest);
+                        exit;
+                    }
+                    header('Location: ' . getDashboardUrl($_SESSION['role']));
+                    exit;
                 }
-                $map = ['customer'=>BASE.'/front/dashboard_customer.php','owner'=>BASE.'/front/your_vehicle_info.php','company'=>BASE.'/courier/company_info.php','admin'=>BASE.'/admin/index.php'];
-                header('Location: '.($map[$row['role']]??BASE.'/front/index.php')); exit;
-            } else { $error='Invalid username/email or password.'; }
+            } else {
+                $error = 'Invalid username/email or password.';
+            }
         }
     }
 }

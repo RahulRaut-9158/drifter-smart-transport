@@ -13,7 +13,10 @@ $username = $_SESSION['username'];
 if (!$id) { echo json_encode(['success'=>false,'msg'=>'Invalid vehicle id']); exit; }
 
 // Get owner's email to handle legacy owner_name = email records
-$emailRow = $conn->query("SELECT email FROM signup WHERE username='".mysqli_real_escape_string($conn,$username)."' LIMIT 1")->fetch_assoc();
+$eStmt = $conn->prepare("SELECT email FROM signup WHERE username=? LIMIT 1");
+$eStmt->bind_param("s", $username);
+$eStmt->execute();
+$emailRow = $eStmt->get_result()->fetch_assoc();
 $ownerEmail = $emailRow['email'] ?? '';
 
 // Verify ownership — match against both username and email

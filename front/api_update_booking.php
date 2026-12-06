@@ -17,7 +17,10 @@ if (!$bid || !in_array($action, ['confirm','cancel'])) {
 }
 
 // Get the owner's email from signup table (handles legacy records where owner_name = email)
-$emailRow = $conn->query("SELECT email FROM signup WHERE username='".mysqli_real_escape_string($conn,$username)."' LIMIT 1")->fetch_assoc();
+$eStmt = $conn->prepare("SELECT email FROM signup WHERE username=? LIMIT 1");
+$eStmt->bind_param("s", $username);
+$eStmt->execute();
+$emailRow = $eStmt->get_result()->fetch_assoc();
 $ownerEmail = $emailRow['email'] ?? '';
 
 // Verify booking belongs to a vehicle owned by this user

@@ -3,12 +3,15 @@
  * Drifter — Database Installer & Migration Helper
  * Sets up all tables and test accounts for InfinityFree / Cloud deployment.
  */
-require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/includes/auth.php';
 
 header('Content-Type: text/html; charset=utf-8');
 
 $lockFile = __DIR__ . '/.installed';
 $alreadyInstalled = file_exists($lockFile);
+if ($alreadyInstalled) {
+    requireAdmin();
+}
 
 $statusMessages = [];
 $error = null;

@@ -254,7 +254,7 @@ include '../includes/navbar.php';
       <?php if (!isset($_SESSION['loggedin'])): ?>
         <a href="<?= BASE ?>/front/signup.php" class="btn-hero-outline"><i class="fas fa-user-plus"></i> Join Free</a>
       <?php else: ?>
-        <a href="<?= BASE ?>/front/dashboard_customer.php" class="btn-hero-outline"><i class="fas fa-tachometer-alt"></i> My Dashboard</a>
+        <a href="<?= getDashboardUrl() ?>" class="btn-hero-outline"><i class="fas fa-tachometer-alt"></i> My Dashboard</a>
       <?php endif; ?>
     </div>
   </div>
@@ -291,6 +291,12 @@ include '../includes/navbar.php';
         <h3>Travel / Ride</h3>
         <p>Comfortable travel vehicles for daily commutes and long-distance trips.</p>
         <span class="service-link">Book Now <i class="fas fa-arrow-right"></i></span>
+      </a>
+      <a href="<?= isset($_SESSION['loggedin']) ? BASE.'/rideshare/index.php' : BASE.'/front/login.php?redirect='.urlencode(BASE.'/rideshare/index.php') ?>" class="service-card reveal reveal-delay-2" style="--card-color:#f97316;--icon-bg:#fff7ed">
+        <div class="service-icon">🚗</div>
+        <h3>Ride Sharing</h3>
+        <p>Share empty car seats on intercity routes or offer your ride to cut travel costs.</p>
+        <span class="service-link">Find or Offer Ride <i class="fas fa-arrow-right"></i></span>
       </a>
       <a href="<?= isset($_SESSION['loggedin']) ? BASE.'/courier/courier.php' : BASE.'/front/login.php?redirect='.urlencode(BASE.'/courier/courier.php') ?>" class="service-card reveal reveal-delay-3" style="--card-color:#7c3aed;--icon-bg:#f5f3ff">
         <div class="service-icon">📦</div>

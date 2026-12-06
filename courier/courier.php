@@ -1,10 +1,18 @@
 <?php
-session_start();
-if (!isset($_SESSION['loggedin'])) {
-    header('Location: '.BASE.'/login.php?redirect='.urlencode(BASE.'/courier/courier.php')); exit;
-}
+require_once '../includes/auth.php';
+requireLogin();
+require_once '../includes/db.php';
 $navActive = '';
 include '../includes/navbar.php';
+
+$prefillPhone = '';
+$conn = db();
+$uStmt = $conn->prepare("SELECT phone FROM signup WHERE username=? LIMIT 1");
+$uStmt->bind_param('s', $_SESSION['username']);
+$uStmt->execute();
+if ($uRow = $uStmt->get_result()->fetch_assoc()) {
+    $prefillPhone = $uRow['phone'] ?? '';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -110,7 +118,7 @@ include '../includes/navbar.php';
         </div>
         <div class="form-group">
           <label>Sender Phone</label>
-          <input type="tel" name="sender_phone" id="senderPhone" placeholder="10-digit number" required>
+          <input type="tel" name="sender_phone" id="senderPhone" placeholder="10-digit number" value="<?= htmlspecialchars($prefillPhone) ?>" required>
           <span class="err-msg">Enter a valid 10-digit number</span>
         </div>
         <div class="form-group">

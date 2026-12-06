@@ -149,7 +149,8 @@ $admin = htmlspecialchars($_SESSION['username']);
         <div class="svc-mini"><div><div class="label">Transport Bookings</div><div class="sub" id="a-pending">— pending</div></div><div class="val" id="a-bk">—</div></div>
         <div class="svc-mini"><div><div class="label">Courier Requests</div><div class="sub" id="a-cpen">— pending</div></div><div class="val" id="a-cr">—</div></div>
         <div class="svc-mini"><div><div class="label">Movers Requests</div><div class="sub" id="a-mpen">— pending</div></div><div class="val" id="a-mr">—</div></div>
-        <div class="svc-mini"><div><div class="label">Companies</div><div class="sub">courier + movers</div></div><div class="val" id="a-co">—</div></div>
+        <div class="svc-mini"><div><div class="label">Ride Sharing</div><div class="sub" id="a-rsb">— seat bookings</div></div><div class="val" id="a-rs">—</div></div>
+        <div class="svc-mini" style="grid-column:span 2;"><div><div class="label">Registered Companies</div><div class="sub">courier + packers &amp; movers</div></div><div class="val" id="a-co">—</div></div>
       </div>
     </div>
   </div>
@@ -160,6 +161,8 @@ $admin = htmlspecialchars($_SESSION['username']);
       <button class="tab-btn active" onclick="switchTab('users',this)"><i class="fas fa-users"></i> Users</button>
       <button class="tab-btn" onclick="switchTab('bookings',this)"><i class="fas fa-calendar-check"></i> Bookings</button>
       <button class="tab-btn" onclick="switchTab('vehicles',this)"><i class="fas fa-truck"></i> Vehicles</button>
+      <button class="tab-btn" onclick="switchTab('rideshare',this)"><i class="fas fa-car-side"></i> Ride Sharing</button>
+      <button class="tab-btn" onclick="switchTab('logistics',this)"><i class="fas fa-box"></i> Courier &amp; Movers</button>
       <button class="tab-btn" onclick="switchTab('messages',this)"><i class="fas fa-envelope"></i> Messages <span id="msg-badge" style="background:#BC9F8B;color:white;border-radius:50px;padding:1px 7px;font-size:0.68rem;font-weight:700;display:none;"></span></button>
     </div>
 
@@ -181,6 +184,18 @@ $admin = htmlspecialchars($_SESSION['username']);
       <div id="vehicles-table" style="overflow-x:auto;display:none;"></div>
     </div>
 
+    <!-- RIDE SHARING -->
+    <div id="tab-rideshare" class="tab-panel">
+      <div class="loading" id="rideshare-loading"><i class="fas fa-spinner"></i>Loading rides...</div>
+      <div id="rideshare-table" style="overflow-x:auto;display:none;"></div>
+    </div>
+
+    <!-- LOGISTICS -->
+    <div id="tab-logistics" class="tab-panel">
+      <div class="loading" id="logistics-loading"><i class="fas fa-spinner"></i>Loading courier &amp; movers...</div>
+      <div id="logistics-table" style="overflow-x:auto;display:none;"></div>
+    </div>
+
     <!-- MESSAGES -->
     <div id="tab-messages" class="tab-panel">
       <div class="loading" id="messages-loading"><i class="fas fa-spinner"></i>Loading messages...</div>
@@ -194,7 +209,11 @@ $admin = htmlspecialchars($_SESSION['username']);
 
 <script>
 const BASE = '<?= BASE ?>';
-let loaded = { users:false, bookings:false, vehicles:false, messages:false };
+let loaded = { users:false, bookings:false, vehicles:false, rideshare:false, logistics:false, messages:false };
+
+function escHtml(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
 
 function switchTab(name, btn) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -204,7 +223,7 @@ function switchTab(name, btn) {
   if (!loaded[name]) loadTab(name);
 }
 
-function pill(cls, text) { return `<span class="pill pill-${cls}">${text}</span>`; }
+function pill(cls, text) { return `<span class="pill pill-${escHtml(cls)}">${escHtml(text)}</span>`; }
 function fmtDate(d) { return d ? new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '—'; }
 
 // Load overview
@@ -220,10 +239,12 @@ function loadOverview() {
       animNum('a-bk', d.bookings);
       animNum('a-cr', d.courier_req);
       animNum('a-mr', d.movers_req);
+      animNum('a-rs', d.rs_rides || 0);
       document.getElementById('a-co').textContent = (d.courier_co + d.movers_co);
       document.getElementById('a-pending').textContent = d.pending_b + ' pending';
       document.getElementById('a-cpen').textContent    = d.courier_pen + ' pending';
       document.getElementById('a-mpen').textContent    = d.movers_pen + ' pending';
+      document.getElementById('a-rsb').textContent     = (d.rs_bookings || 0) + ' seat bookings';
       if (d.unread_msgs > 0) {
         const b = document.getElementById('msg-badge');
         b.textContent = d.unread_msgs; b.style.display = 'inline';
@@ -236,7 +257,7 @@ function loadOverview() {
           <div class="trend-bar-wrap">
             <div class="trend-val">${t.count}</div>
             <div class="trend-bar" style="height:${Math.max(4, Math.round((t.count/max)*72))}px"></div>
-            <div class="trend-lbl">${t.date}</div>
+            <div class="trend-lbl">${escHtml(t.date)}</div>
           </div>`).join('');
       }
     }).catch(() => {});
@@ -255,13 +276,13 @@ function loadTab(name) {
       if (name === 'users') {
         const rows = (d.users || []).map(u => `
           <tr>
-            <td><strong>${u.username}</strong></td>
-            <td>${u.email}</td>
+            <td><strong>${escHtml(u.username)}</strong></td>
+            <td>${escHtml(u.email)}</td>
             <td>${pill(u.role, u.role)}</td>
-            <td>${u.phone || '—'}</td>
+            <td>${escHtml(u.phone || '—')}</td>
             <td>${fmtDate(u.created_at)}</td>
-            <td>${pill(u.is_active?'active':'inactive', u.is_active?'Active':'Inactive')}</td>
-            <td><button class="toggle-user-btn ${u.is_active?'deactivate':'activate'}" onclick="toggleUser(${u.id},this)">${u.is_active?'Deactivate':'Activate'}</button></td>
+            <td>${pill(Number(u.is_active)?'active':'inactive', Number(u.is_active)?'Active':'Inactive')}</td>
+            <td><button class="toggle-user-btn ${Number(u.is_active)?'deactivate':'activate'}" onclick="toggleUser(${parseInt(u.id,10)},this)">${Number(u.is_active)?'Deactivate':'Activate'}</button></td>
           </tr>`).join('');
         container.innerHTML = `<table class="adm-table"><thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Phone</th><th>Joined</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows || '<tr><td colspan="7" style="text-align:center;color:var(--muted)">No users found</td></tr>'}</tbody></table>`;
       }
@@ -269,13 +290,13 @@ function loadTab(name) {
       if (name === 'bookings') {
         const rows = (d.bookings || []).map(b => `
           <tr>
-            <td><strong>${b.user_name}</strong><br><small style="color:var(--muted)">${b.user_mobile}</small></td>
-            <td>${b.pickup_location} → ${b.drop_location}</td>
-            <td>${b.vehicle_category === 'travel' ? '🚌' : '🚚'} ${b.driver}</td>
-            <td>${b.distance_km} km</td>
+            <td><strong>${escHtml(b.user_name)}</strong><br><small style="color:var(--muted)">${escHtml(b.user_mobile)}</small></td>
+            <td>${escHtml(b.pickup_location)} → ${escHtml(b.drop_location)}</td>
+            <td>${b.vehicle_category === 'travel' ? '🚌' : '🚚'} ${escHtml(b.driver)}</td>
+            <td>${escHtml(b.distance_km)} km</td>
             <td>₹${parseFloat(b.total_cost).toLocaleString('en-IN')}</td>
             <td>${fmtDate(b.date)}</td>
-            <td>${pill(b.status.toLowerCase(), b.status)}</td>
+            <td>${pill(String(b.status).toLowerCase(), b.status)}</td>
           </tr>`).join('');
         container.innerHTML = `<table class="adm-table"><thead><tr><th>Customer</th><th>Route</th><th>Driver</th><th>Distance</th><th>Cost</th><th>Date</th><th>Status</th></tr></thead><tbody>${rows || '<tr><td colspan="7" style="text-align:center;color:var(--muted)">No bookings found</td></tr>'}</tbody></table>`;
       }
@@ -283,31 +304,91 @@ function loadTab(name) {
       if (name === 'vehicles') {
         const rows = (d.vehicles || []).map(v => `
           <tr>
-            <td><strong>${v.owner_name}</strong></td>
+            <td><strong>${escHtml(v.owner_name)}</strong></td>
             <td>${v.vehicle_category === 'travel' ? '🚌 Travel' : '🚚 Transport'}</td>
-            <td>${v.capacity} ${v.vehicle_category==='travel'?'seats':'tons'}</td>
-            <td>₹${v.rate_per_km}/km</td>
-            <td>${v.address}</td>
-            <td>${pill(v.is_available?'active':'inactive', v.is_available?'Available':'Unavailable')}</td>
+            <td>${escHtml(v.capacity)} ${v.vehicle_category==='travel'?'seats':'tons'}</td>
+            <td>₹${escHtml(v.rate_per_km)}/km</td>
+            <td>${escHtml(v.address)}</td>
+            <td>${pill(Number(v.is_available)?'active':'inactive', Number(v.is_available)?'Available':'Unavailable')}</td>
             <td>${fmtDate(v.created_at)}</td>
           </tr>`).join('');
         container.innerHTML = `<table class="adm-table"><thead><tr><th>Owner</th><th>Type</th><th>Capacity</th><th>Rate</th><th>Location</th><th>Status</th><th>Added</th></tr></thead><tbody>${rows || '<tr><td colspan="7" style="text-align:center;color:var(--muted)">No vehicles found</td></tr>'}</tbody></table>`;
+      }
+
+      if (name === 'rideshare') {
+        const rows = (d.rides || []).map(r => `
+          <tr>
+            <td><strong>${escHtml(r.driver_username)}</strong></td>
+            <td>${escHtml(r.source)} → ${escHtml(r.destination)}</td>
+            <td>${fmtDate(r.ride_date)} ${escHtml(String(r.departure_time||'').slice(0,5))}</td>
+            <td>${escHtml(r.vehicle_name)} ${r.vehicle_number ? '('+escHtml(r.vehicle_number)+')' : ''}</td>
+            <td>${parseInt(r.booked_seats||0,10)} / ${parseInt(r.total_seats||0,10)} booked</td>
+            <td>₹${parseFloat(r.price_per_seat||0).toFixed(0)}</td>
+            <td>${pill(r.status==='Cancelled'?'cancelled':(r.status==='Available'||r.status==='Completed'?'active':'pending'), r.status)}</td>
+          </tr>`).join('');
+        container.innerHTML = `<table class="adm-table"><thead><tr><th>Driver</th><th>Route</th><th>Date/Time</th><th>Vehicle</th><th>Seats</th><th>Price</th><th>Status</th></tr></thead><tbody>${rows || '<tr><td colspan="7" style="text-align:center;color:var(--muted)">No shared rides yet</td></tr>'}</tbody></table>`;
+      }
+
+      if (name === 'logistics') {
+        const cRows = (d.courier || []).map(c => `
+          <tr>
+            <td>📦 Courier #${parseInt(c.id,10)}</td>
+            <td><strong>${escHtml(c.sender_name)}</strong> (${escHtml(c.sender_phone)})</td>
+            <td>${escHtml(c.sender_address)} → ${escHtml(c.receiver_address)}</td>
+            <td>${escHtml(c.company_name || 'Unassigned')}</td>
+            <td>${fmtDate(c.pickup_date)}</td>
+            <td>${pill(c.status==='Cancelled'?'cancelled':(c.status==='Pending'?'pending':'confirmed'), c.status)}</td>
+          </tr>`).join('');
+        const mRows = (d.movers || []).map(m => `
+          <tr>
+            <td>🏠 Movers #${parseInt(m.id,10)}</td>
+            <td><strong>${escHtml(m.customer_name || 'Customer')}</strong></td>
+            <td>${escHtml(m.current_address)} → ${escHtml(m.new_address)}</td>
+            <td>${escHtml(m.company_name || 'Unassigned')}</td>
+            <td>${fmtDate(m.moving_date)}</td>
+            <td>${pill(m.status==='Cancelled'?'cancelled':(m.status==='Pending'?'pending':'confirmed'), m.status)}</td>
+          </tr>`).join('');
+        container.innerHTML = `<table class="adm-table"><thead><tr><th>Type</th><th>Customer</th><th>Route</th><th>Assigned Company</th><th>Date</th><th>Status</th></tr></thead><tbody>${(cRows + mRows) || '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No courier or movers requests yet</td></tr>'}</tbody></table>`;
       }
 
       if (name === 'messages') {
         const msgs = d.messages || [];
         if (!msgs.length) { container.innerHTML = '<p style="text-align:center;color:var(--muted);padding:24px">No messages yet.</p>'; return; }
         container.innerHTML = msgs.map(m => `
-          <div class="msg-row" id="msg-${m.id}">
+          <div class="msg-row" id="msg-${parseInt(m.id,10)}">
             <div>
-              <div class="msg-name">${m.name} <small style="color:var(--muted);font-weight:400">&lt;${m.email}&gt;</small> ${m.status==='unread'?'<span class="pill pill-pending" style="font-size:0.65rem">Unread</span>':''}</div>
-              <div class="msg-text">${m.message.substring(0,180)}${m.message.length>180?'…':''}</div>
-              <div class="msg-meta">${m.service ? '📌 '+m.service+' · ' : ''}${fmtDate(m.created_at)}</div>
+              <div class="msg-name">${escHtml(m.name)} <small style="color:var(--muted);font-weight:400">&lt;${escHtml(m.email)}&gt;</small> ${m.status==='unread'?'<span class="pill pill-pending" style="font-size:0.65rem">Unread</span>':(m.status==='replied'?'<span class="pill pill-confirmed" style="font-size:0.65rem">Replied</span>':'')}</div>
+              <div class="msg-text">${escHtml(m.message)}</div>
+              ${m.admin_reply ? `<div class="msg-meta" style="color:#166534;"><strong>Admin Reply:</strong> ${escHtml(m.admin_reply)}</div>` : ''}
+              <div class="msg-meta">${m.service ? '📌 '+escHtml(m.service)+' · ' : ''}${m.phone ? '📞 '+escHtml(m.phone)+' · ' : ''}${fmtDate(m.created_at)}</div>
+              <div style="display:flex;gap:6px;margin-top:8px;">
+                <input type="text" id="reply-in-${parseInt(m.id,10)}" placeholder="Write internal reply note..." style="flex:1;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;">
+                <button class="mark-read-btn" onclick="replyMsg(${parseInt(m.id,10)},this)">Save Reply</button>
+              </div>
             </div>
-            ${m.status==='unread'?`<button class="mark-read-btn" onclick="markRead(${m.id},this)">Mark Read</button>`:'<span style="font-size:0.72rem;color:var(--muted)">Read</span>'}
+            ${m.status==='unread'?`<button class="mark-read-btn" onclick="markRead(${parseInt(m.id,10)},this)">Mark Read</button>`:'<span style="font-size:0.72rem;color:var(--muted)">'+escHtml(m.status)+'</span>'}
           </div>`).join('');
       }
     }).catch(() => { loading.innerHTML = '<p style="color:#c0392b">Failed to load data.</p>'; });
+}
+
+function replyMsg(mid, btn) {
+  const input = document.getElementById('reply-in-' + mid);
+  const reply = (input ? input.value.trim() : '');
+  if (!reply) return;
+  btn.disabled = true;
+  fetch(BASE + '/admin/api_admin.php?action=reply_msg', {
+    method: 'POST', body: new URLSearchParams({ msg_id: mid, reply: reply })
+  }).then(r => r.json()).then(d => {
+    if (d.success) {
+      if (window.showToast) showToast('Reply saved!', 'success');
+      loaded.messages = false;
+      loadTab('messages');
+      loadOverview();
+    } else {
+      btn.disabled = false;
+    }
+  }).catch(() => { btn.disabled = false; });
 }
 
 function animNum(id, target) {

@@ -141,6 +141,7 @@
         <ul>
           <li><a href="<?= BASE ?>/transport/booking_step1.php"><i class="fas fa-truck-moving"></i> Transport Goods</a></li>
           <li><a href="<?= BASE ?>/travel/booking_step1.php"><i class="fas fa-bus"></i> Travel / Ride</a></li>
+          <li><a href="<?= BASE ?>/rideshare/index.php"><i class="fas fa-car-side"></i> Ride Sharing</a></li>
           <li><a href="<?= BASE ?>/courier/courier.php"><i class="fas fa-box"></i> Courier</a></li>
           <li><a href="<?= BASE ?>/move/movers.php"><i class="fas fa-people-carry"></i> Packers &amp; Movers</a></li>
         </ul>
