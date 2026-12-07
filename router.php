@@ -27,6 +27,14 @@ if (preg_match('#/uploads/.*\.(php|phtml|php\d|phps|pl|py|cgi|sh|exe)$#i', $lowe
     exit('403 Forbidden');
 }
 
+// Serve crisp SVG icon for /favicon.ico requests (prevents 404 on auth/standalone pages)
+if ($lower === '/favicon.ico') {
+    header('Content-Type: image/svg+xml');
+    header('Cache-Control: public, max-age=86400');
+    echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#f97316"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-weight="800" font-size="38" fill="white">D</text></svg>';
+    exit;
+}
+
 // Let PHP built-in server handle normal static files and PHP scripts
 return false;
 ?>
